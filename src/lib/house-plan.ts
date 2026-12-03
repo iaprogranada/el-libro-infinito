@@ -5,7 +5,7 @@
 // a horas al azar entre las 9:00 y las 22:00 (hora de Madrid). De media salen unos 10 a la semana.
 // El dado es determinista por fecha: cualquier servidor que lo consulte ve el mismo plan del día.
 
-export const HOUSE_COUNT_WEIGHTS = [0.2, 0.35, 0.3, 0.15] as const; // probabilidad de 0, 1, 2 y 3 párrafos
+export const HOUSE_COUNT_WEIGHTS = [0.46, 0.4, 0.11, 0.03] as const; // probabilidad de 0, 1, 2 y 3 párrafos (~5 a la semana; Chusi, 3-dic-2026)
 export const HOUSE_DAY_START_MIN = 9 * 60;
 export const HOUSE_DAY_END_MIN = 22 * 60; // antes del repaso diario de Vercel (22:00-23:00 en invierno)
 export const HOUSE_MIN_GAP_MIN = 40; // minutos mínimos entre dos párrafos de la casa

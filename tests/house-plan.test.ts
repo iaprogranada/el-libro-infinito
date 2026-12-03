@@ -37,11 +37,11 @@ test("cada día 0 a 3 párrafos, a horas razonables y separados", () => {
   }
 });
 
-test("sin patrón semanal y con unos 10 a la semana de media", () => {
+test("sin patrón semanal y con unos 5 a la semana de media", () => {
   const all = days(700);
   const counts = all.map((d) => housePlan(d, "x").length);
   const perWeek = (counts.reduce((a, b) => a + b, 0) / all.length) * 7;
-  assert.ok(perWeek > 8.5 && perWeek < 11, `media semanal ${perWeek}`);
+  assert.ok(perWeek > 4.3 && perWeek < 5.7, `media semanal ${perWeek}`);
   // Hay días de 0 y días de 3, y los domingos también tienen párrafos.
   assert.ok(counts.includes(0) && counts.includes(3));
   const sundays = all.filter((d) => new Date(d + "T12:00:00Z").getUTCDay() === 0);
@@ -56,9 +56,10 @@ test("cuántos tocan a cada hora", () => {
 
 test("reparto del dado: 0, 1, 2 y 3", () => {
   assert.equal(houseCountFor(0), 0);
-  assert.equal(houseCountFor(0.19), 0);
-  assert.equal(houseCountFor(0.2), 1);
-  assert.equal(houseCountFor(0.6), 2);
+  assert.equal(houseCountFor(0.45), 0);
+  assert.equal(houseCountFor(0.46), 1);
+  assert.equal(houseCountFor(0.85), 1);
+  assert.equal(houseCountFor(0.9), 2);
   assert.equal(houseCountFor(0.99), 3);
 });
 

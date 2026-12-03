@@ -153,9 +153,9 @@ export async function rewriteSummary(
 /* Párrafos de la casa                                                 */
 /* ------------------------------------------------------------------ */
 
-const HouseParagraph = z.object({ username: z.string(), body: z.string() });
+const HouseParagraph = z.object({ body: z.string() });
 
-const HOUSE_SYSTEM = `Escribes un párrafo nuevo de El Libro Infinito, un libro colectivo que escribe cualquier persona del mundo pagando 1 € por añadir un párrafo de como mucho 500 caracteres. Escribes como lo haría un lector cualquiera que acaba de leer el libro y se anima a continuarlo, con un nombre de usuario inventado.
+const HOUSE_SYSTEM = `Escribes un párrafo nuevo de El Libro Infinito, un libro colectivo que escribe cualquier persona del mundo pagando 1 € por añadir un párrafo de como mucho 500 caracteres. Escribes como lo haría un lector cualquiera que acaba de leer el libro y se anima a continuarlo.
 
 Tu trabajo es que el libro tenga vida y no pierda su esencia:
 - La esencia es el planteamiento de Chusi en el párrafo 1: el tío Paco cargó una mochila y se marchó a Barcelona sin avisar a nadie, ni a su mujer, y nunca supieron de él. ¿Por qué se fue? ¿Qué llevaba en la mochila?
@@ -170,29 +170,29 @@ Que no parezca la misma persona que escribió los párrafos anteriores: cambia d
 
 Normas del libro, sin excepciones: nada de palabrotas, insultos, violencia real, sexo, odio, datos personales, enlaces, @menciones, marcas, negocios reales ni personas famosas o reales. Escribe en español (puede ser de España o de Latinoamérica según el autor). Sin markdown, sin emojis, sin comillas inglesas, y sin firmar dentro del texto.
 
-El nombre de usuario:
-- Si el encargo trae "autor", usa exactamente ese.
-- Si no, invéntalo siguiendo el "estilo_del_nombre" del encargo: mucha gente no pone su nombre real. Que sea verosímil, de 2 a 24 caracteres, solo letras, números, espacios y los signos _ . - '. Que no sea el de un famoso, una marca o "admin". Salvo que el estilo sea de iniciales o anónimo, que no esté en la lista de autores que ya existen ni se parezca a ninguno; no copies los ejemplos del estilo.`;
+Quién escribe:
+- El nombre de usuario ya viene elegido en el encargo ("autor"). No lo digas ni firmes con él dentro del texto.
+- Si el encargo dice "parece_mujer" o "parece_hombre", que el texto no lo contradiga (por ejemplo, que una mujer no hable de sí misma como "el nieto").
+- Si el nombre es extranjero y te piden saludar desde fuera, escribe desde otro país; si es español, desde otra ciudad.`;
 
 export interface HouseRequest {
   premise: string;
   summary: SummarySections | null;
   recent: { n: number; username: string; body: string }[];
-  existingAuthors: string[];
-  brief: { form: string; targetChars: number; minChars: number; maxChars: number; voice: string; nameStyle: string; author?: string };
+  brief: { form: string; targetChars: number; minChars: number; maxChars: number; voice: string; author: string; gender: "f" | "m" | null };
 }
 
-export async function writeHouseParagraph(req: HouseRequest): Promise<{ username: string; body: string } | null> {
+export async function writeHouseParagraph(req: HouseRequest): Promise<{ body: string } | null> {
   const payload = {
     parrafo_1: req.premise,
     resumen: req.summary,
     ultimos_parrafos: req.recent.map((p) => ({ n: p.n, autor: p.username, texto: p.body })),
-    autores_que_ya_existen: req.existingAuthors,
     encargo: {
       tipo_de_aportacion: req.brief.form,
       largo: `unos ${req.brief.targetChars} caracteres (nunca menos de ${Math.floor(req.brief.minChars * 0.6)} ni más de ${req.brief.maxChars})`,
       voz: req.brief.voice,
-      ...(req.brief.author ? { autor: req.brief.author } : { estilo_del_nombre: req.brief.nameStyle }),
+      autor: req.brief.author,
+      ...(req.brief.gender === "f" ? { parece_mujer: true } : req.brief.gender === "m" ? { parece_hombre: true } : {}),
     },
   };
   try {

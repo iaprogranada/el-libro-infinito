@@ -99,19 +99,19 @@ export interface HouseBrief {
   minChars: number;
   maxChars: number;
   voice: string;
-  nameStyle: NameStyle;
+  abroad: boolean; // quien escribe lo lee desde otro país (el nombre se saca de otra lista)
   signed: boolean;
   gold: boolean;
 }
 
 // Qué tipo de aportación es. Calibrado con los párrafos del arranque (2-18): un tercio son frases de una
 // línea, otro tercio párrafos cortos y el resto largos; hay chistes, preguntas, teorías, narración y testimonios.
-export const HOUSE_FORMS: readonly { weight: number; form: string; min: number; max: number }[] = [
+export const HOUSE_FORMS: readonly { weight: number; form: string; min: number; max: number; abroad?: boolean }[] = [
   { weight: 18, min: 20, max: 90, form: "una salida graciosa o un chiste de una línea sobre lo último que ha pasado" },
   { weight: 12, min: 30, max: 140, form: "una pregunta o una duda lanzada al resto de lectores" },
   { weight: 15, min: 40, max: 180, form: "un comentario breve que sigue o lleva la contraria al párrafo anterior" },
   { weight: 8, min: 20, max: 120, form: "una ocurrencia absurda que lleva la historia por un camino raro sin romperla" },
-  { weight: 6, min: 50, max: 170, form: "alguien que lo lee desde otro país o ciudad, saluda y deja una idea (a veces en inglés, portugués o italiano sencillo)" },
+  { weight: 6, min: 50, max: 170, abroad: true, form: "alguien que lo lee desde otro país o ciudad, saluda y deja una idea (a veces en inglés, portugués o italiano sencillo)" },
   { weight: 11, min: 120, max: 360, form: "una teoría propia sobre qué pudo pasar" },
   { weight: 15, min: 200, max: 480, form: "narración en tercera persona que hace avanzar la historia, como un capítulo del libro" },
   { weight: 11, min: 180, max: 470, form: "un testimonio: algo que recuerda o que le contaron de la familia, del pueblo o de la época" },
@@ -131,35 +131,7 @@ export const HOUSE_VOICES = [
   "sencillo y directo, sin adornos",
 ] as const;
 
-// No todo el mundo pone su nombre real: el tipo de nombre también se sortea.
-// repeatable = puede coincidir con uno que ya existe (hay muchos "Anónimo" y muchas iniciales).
-export interface NameStyle {
-  kind: string;
-  description: string;
-  repeatable: boolean;
-}
-
-export const NAME_STYLES: readonly (NameStyle & { weight: number })[] = [
-  { weight: 22, kind: "apodo", repeatable: false, description: "un apodo o mote, a veces con guion bajo o números (como banana_loca, nachete, mochilero_76)" },
-  { weight: 18, kind: "nombre", repeatable: false, description: "solo un nombre de pila, o nombre con la inicial del apellido (como Rosa, Luis M., Carmen_LR)" },
-  { weight: 8, kind: "nombre_completo", repeatable: false, description: "nombre y apellido corrientes (como Rosa Bermúdez)" },
-  { weight: 14, kind: "descripcion", repeatable: false, description: "una descripción de sí mismo en vez de un nombre (como chico con gafas, la vecina del quinto, abuela_conchi, el_profe_de_historia)" },
-  { weight: 9, kind: "iniciales", repeatable: true, description: "solo unas iniciales (como LH, M.J., JR)" },
-  { weight: 12, kind: "nombre_y_lugar", repeatable: false, description: "nombre o apodo con su ciudad o país (como Paqui_Granada, Lucía_desde_Lima, Kenji_Tokyo)" },
-  { weight: 12, kind: "usuario_de_internet", repeatable: false, description: "un nombre de usuario de internet, de juegos o de foros (como xX_DarkLord_Xx, TheRealPepe, lectora_seria)" },
-  { weight: 5, kind: "anonimo", repeatable: true, description: "anónimo o genérico (como Anónimo, alguien, un lector, una que pasaba)" },
-];
-
-export function pickNameStyle(r: number): NameStyle {
-  const total = NAME_STYLES.reduce((a, s) => a + s.weight, 0);
-  let acc = 0;
-  for (const s of NAME_STYLES) {
-    acc += s.weight / total;
-    if (r < acc) return { kind: s.kind, description: s.description, repeatable: s.repeatable };
-  }
-  const last = NAME_STYLES[NAME_STYLES.length - 1];
-  return { kind: last.kind, description: last.description, repeatable: last.repeatable };
-}
+// Los nombres de usuario los saca house-names.ts (no la IA).
 
 // Extras de pago: la firma de vez en cuando; el dorado, poco pero que se vea (Chusi: al menos 2 al mes).
 export const SIGNED_CHANCE = 0.2;
@@ -195,7 +167,7 @@ export function pickBrief(rand: () => number = Math.random, ctx: { prevSigned?: 
     minChars: f.min,
     maxChars: f.max,
     voice: HOUSE_VOICES[Math.floor(rand() * HOUSE_VOICES.length)],
-    nameStyle: pickNameStyle(rand()),
+    abroad: Boolean(f.abroad),
     signed: gold || rand() < signChance,
     gold,
   };

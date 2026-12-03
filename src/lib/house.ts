@@ -1,6 +1,7 @@
 import "server-only";
 import { moderate, writeHouseParagraph } from "./ai";
 import { authorsBefore, getStats, getSummary, paragraphsBefore, paragraphsRange, publishSubmission, refreshSummaryIfNeeded } from "./book";
+import { genderOf, makeHouseName, type Gender } from "./house-names";
 import { HOUSE_MIN_GAP_MIN, dueSlots, goldTargetByNow, housePlan, lengthFits, madridClock, pickBrief } from "./house-plan";
 import { db } from "./supabase";
 import { checkForm, normalizeText, normalizeUsername, quickReject } from "./validation";
@@ -75,39 +76,49 @@ async function draft(): Promise<{ username: string; body: string; signed: boolea
     brief.gold = true;
     brief.signed = true;
   }
-  const lastAuthors = new Set(recent.slice(-8).map((p) => p.username.toLocaleLowerCase("es-ES")));
-  const returning = fictional.filter((u) => !lastAuthors.has(u.toLocaleLowerCase("es-ES")));
-  const author =
-    Math.random() < RETURNING_AUTHOR_CHANCE && returning.length
-      ? returning[Math.floor(Math.random() * returning.length)]
-      : undefined;
+  const lower = (u: string) => u.toLocaleLowerCase("es-ES");
+  const lastAuthors = new Set(recent.slice(-8).map((p) => lower(p.username)));
+  const returning = fictional.filter((u) => !lastAuthors.has(lower(u)));
+  const taken = new Set(existing.map(lower));
+  let author: string | null = null;
+  let gender: Gender = null;
+  if (Math.random() < RETURNING_AUTHOR_CHANCE && returning.length) {
+    author = returning[Math.floor(Math.random() * returning.length)];
+    gender = genderOf(author);
+  } else {
+    // El nombre lo saca el código (house-names.ts), no la IA. Sin repetir, salvo anónimos e iniciales.
+    const abroad = brief.abroad && Math.random() < 0.6;
+    for (let i = 0; i < 30 && !author; i++) {
+      const name = makeHouseName(Math.random, { abroad });
+      if (name.repeatable || !taken.has(lower(name.username))) {
+        author = normalizeUsername(name.username);
+        gender = name.gender;
+      }
+    }
+  }
+  if (!author) return null;
 
   const out = await writeHouseParagraph({
     premise: first[0]?.body ?? "",
     summary: summary?.sections ?? null,
     recent,
-    existingAuthors: existing.slice(-400),
     brief: {
       form: brief.form,
       targetChars: brief.targetChars,
       minChars: brief.minChars,
       maxChars: brief.maxChars,
       voice: brief.voice,
-      nameStyle: brief.nameStyle.description,
       author,
+      gender,
     },
   });
   if (!out) return null;
 
-  const username = author ?? normalizeUsername(out.username);
+  const username = author;
   const body = normalizeText(out.body);
   const formError = checkForm(username, body);
   if (formError) {
     console.error("[casa] el texto no cumple el formato:", formError);
-    return null;
-  }
-  if (!author && !brief.nameStyle.repeatable && existing.some((u) => u.toLocaleLowerCase("es-ES") === username.toLocaleLowerCase("es-ES"))) {
-    console.error("[casa] nombre repetido, se descarta:", username);
     return null;
   }
   if (!lengthFits(body, brief)) {

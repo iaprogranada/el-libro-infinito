@@ -13,6 +13,8 @@ import {
   pickBrief,
   seededRandom,
 } from "../src/lib/house-plan.ts";
+import { genderOf, makeHouseName } from "../src/lib/house-names.ts";
+import { checkForm } from "../src/lib/validation.ts";
 
 function days(n: number): string[] {
   const out: string[] = [];
@@ -105,15 +107,41 @@ test("el largo escrito tiene que parecerse al pedido", () => {
   assert.equal(lengthFits("Ya", { minChars: 200, maxChars: 480 }), false);
 });
 
-test("el tipo de nombre se sortea: apodos, nombres, descripciones, iniciales…", () => {
+test("los nombres son como los de la gente: nombres, anónimos, usuarios, iniciales…", () => {
   const rand = seededRandom("nombres");
-  const kinds = Array.from({ length: 1000 }, () => pickBrief(rand).nameStyle.kind);
-  const count = (k: string) => kinds.filter((x) => x === k).length;
-  for (const k of ["apodo", "nombre", "nombre_completo", "descripcion", "iniciales", "nombre_y_lugar", "usuario_de_internet", "anonimo"]) {
-    assert.ok(count(k) > 15, `${k}: ${count(k)}`);
+  const names = Array.from({ length: 3000 }, () => makeHouseName(rand));
+  const share = (f: (n: (typeof names)[number]) => boolean) => names.filter(f).length / names.length;
+  for (const n of names) {
+    assert.equal(checkForm(n.username, "texto"), null, n.username);
   }
-  // El nombre real completo es minoría.
-  assert.ok(count("nombre_completo") < 150);
+  const kinds = new Set(names.map((n) => n.kind));
+  assert.ok(kinds.size >= 15, `tipos ${kinds.size}`);
+  for (const k of ["nombre", "usuario", "dos_palabras", "anonimo", "iniciales", "codigo", "rayas"]) {
+    assert.ok(share((n) => n.kind === k) > 0.025, k);
+  }
+  // Ningún tipo domina: el más frecuente (nombre a secas) no pasa de 1 de cada 4.
+  for (const k of kinds) assert.ok(share((n) => n.kind === k) < 0.25, k);
+  // Lo que cantaba: dos palabras unidas con guion bajo (pipa_y_zapatillas, tortilla_sin_cebolla…). Ahora es minoría.
+  const crafted = share((n) => /^[\p{L}]+(_[\p{L}]+)+$/u.test(n.username));
+  assert.ok(crafted < 0.06, `palabras con guion bajo ${crafted}`);
+  assert.ok(share((n) => /^an[oó]nim/i.test(n.username)) > 0.04);
+  assert.ok(share((n) => /\d/.test(n.username)) > 0.1);
+  assert.ok(new Set(names.map((n) => n.username)).size > 1500);
+});
+
+test("desde fuera, nombres extranjeros", () => {
+  const rand = seededRandom("fuera");
+  const names = Array.from({ length: 300 }, () => makeHouseName(rand, { abroad: true }));
+  for (const n of names) assert.equal(checkForm(n.username, "texto"), null, n.username);
+  assert.ok(names.every((n) => n.kind === "extranjero"));
+});
+
+test("se adivina si el nombre es de hombre o de mujer", () => {
+  assert.equal(genderOf("Lucía"), "f");
+  assert.equal(genderOf("pepe1990"), "m");
+  assert.equal(genderOf("laura_92"), "f");
+  assert.equal(genderOf("Anónimo"), null);
+  assert.equal(genderOf("R.T."), null);
 });
 
 test("al menos 2 dorados al mes: el 1.º hacia el día 13 y el 2.º hacia el 25", () => {
